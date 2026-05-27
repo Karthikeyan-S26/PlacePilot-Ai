@@ -4,7 +4,7 @@
   "description": "Production Express backend for PlacePilot AI",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
+    "build": "prisma generate && tsc",
     "start": "node dist/index.js",
     "start:prod": "node dist/index.js",
     "dev": "nodemon src/index.ts"
