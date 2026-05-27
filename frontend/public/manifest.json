@@ -1,0 +1,17 @@
+{
+  "name": "PlacePilot AI",
+  "short_name": "PlacePilot",
+  "description": "AI-powered Placement Preparation Platform",
+  "start_url": "/dashboard",
+  "theme_color": "#6C63FF",
+  "background_color": "#0A0A0F",
+  "display": "standalone",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

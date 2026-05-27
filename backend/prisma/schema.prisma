@@ -1,0 +1,353 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String                @id @default(uuid())
+  email               String                @unique
+  passwordHash        String
+  role                Role                  @default(STUDENT)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  adminNotes          AdminNote[]
+  assessmentAttempts  AssessmentAttempt[]
+  contactRequests     ContactRequest[]
+  notifications       Notification[]
+  profile             Profile?
+  recruiterNotes      RecruiterNote[]
+  recruiterShortlists RecruiterShortlist[]
+  resumes             Resume[]
+  roadmaps            Roadmap[]
+  streak              Streak?
+  streakHistory       StreakHistory[]
+  nodeProgress        StudentNodeProgress[]
+  studentStatus       StudentStatus?
+  badges              UserBadge[]
+  xpHistory           XPHistory[]
+}
+
+model Profile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  name          String
+  collegeName   String
+  year          Int
+  branch        String
+  targetRole    String?
+  targetCompany String?
+  skills        String[] @default([])
+  gpa           Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model College {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique
+  domain    String?
+  createdAt DateTime @default(now())
+}
+
+model Roadmap {
+  id        String        @id @default(uuid())
+  userId    String
+  company   String
+  role      String
+  progress  Float         @default(0.0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nodes     RoadmapNode[]
+
+  @@unique([userId, company, role])
+}
+
+model RoadmapNode {
+  id          String                @id @default(uuid())
+  roadmapId   String
+  title       String
+  category    NodeCategory
+  difficulty  Difficulty
+  description String
+  orderIndex  Int
+  isLocked    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  assessment  Assessment?
+  roadmap     Roadmap               @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  progress    StudentNodeProgress[]
+}
+
+model StudentNodeProgress {
+  id        String         @id @default(uuid())
+  userId    String
+  nodeId    String
+  status    ProgressStatus @default(LOCKED)
+  score     Float?
+  updatedAt DateTime       @updatedAt
+  node      RoadmapNode    @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, nodeId])
+}
+
+model Assessment {
+  id         String              @id @default(uuid())
+  nodeId     String              @unique
+  title      String
+  duration   Int
+  totalMarks Int                 @default(100)
+  passMark   Int                 @default(60)
+  questions  Json
+  createdAt  DateTime            @default(now())
+  node       RoadmapNode         @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  attempts   AssessmentAttempt[]
+}
+
+model AssessmentAttempt {
+  id               String           @id @default(uuid())
+  userId           String
+  assessmentId     String
+  score            Float
+  credibilityScore Float            @default(100.0)
+  passed           Boolean
+  answersSubmitted Json
+  createdAt        DateTime         @default(now())
+  assessment       Assessment       @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flags            ProctoringFlag[]
+}
+
+model ProctoringFlag {
+  id        String            @id @default(uuid())
+  attemptId String
+  type      String
+  timestamp DateTime          @default(now())
+  metadata  Json?
+  attempt   AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model Streak {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  currentCount     Int      @default(0)
+  longestStreak    Int      @default(0)
+  freezesRemaining Int      @default(3)
+  lastActiveAt     DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StreakHistory {
+  id     String   @id @default(uuid())
+  userId String
+  date   DateTime
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model XPHistory {
+  id           String   @id @default(uuid())
+  userId       String
+  amount       Int
+  activityType String
+  timestamp    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String
+  iconUrl     String
+  users       UserBadge[]
+}
+
+model UserBadge {
+  id        String   @id @default(uuid())
+  userId    String
+  badgeId   String
+  awardedAt DateTime @default(now())
+  badge     Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}
+
+model Resume {
+  id          String             @id @default(uuid())
+  userId      String
+  fileUrl     String
+  atsScore    Float
+  rawText     String
+  feedback    Json
+  createdAt   DateTime           @default(now())
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keywordGaps ResumeKeywordGap[]
+}
+
+model ResumeKeywordGap {
+  id       String @id @default(uuid())
+  resumeId String
+  keyword  String
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+}
+
+model AdminUser {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  passwordHash String
+  name         String
+  college      String
+  role         AdminRole   @default(PLACEMENT_OFFICER)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  notes        AdminNote[]
+}
+
+model AdminNote {
+  id        String    @id @default(uuid())
+  adminId   String
+  studentId String
+  note      String
+  createdAt DateTime  @default(now())
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  student   User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model StudentStatus {
+  id        String   @id @default(uuid())
+  studentId String   @unique
+  status    String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("NUDGE")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RecruiterUser {
+  id              String               @id @default(uuid())
+  email           String               @unique
+  passwordHash    String
+  name            String
+  company         String
+  designation     String
+  status          RecruiterStatus      @default(PENDING)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  contactRequests ContactRequest[]
+  notes           RecruiterNote[]
+  preferences     RecruiterPreference?
+  shortlists      RecruiterShortlist[]
+}
+
+model RecruiterPreference {
+  id                    String        @id @default(uuid())
+  recruiterId           String        @unique
+  preferredRoles        String[]      @default([])
+  requiredSkills        String[]      @default([])
+  minScoreThreshold     Float         @default(60.0)
+  preferredCollegeTiers String[]      @default([])
+  graduationYears       Int[]         @default([])
+  recruiter             RecruiterUser @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+}
+
+model RecruiterShortlist {
+  id          String        @id @default(uuid())
+  recruiterId String
+  studentId   String
+  status      String        @default("UNDER_REVIEW")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  recruiter   RecruiterUser @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([recruiterId, studentId])
+}
+
+model RecruiterNote {
+  id          String        @id @default(uuid())
+  recruiterId String
+  studentId   String
+  note        String
+  createdAt   DateTime      @default(now())
+  recruiter   RecruiterUser @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model ContactRequest {
+  id          String        @id @default(uuid())
+  recruiterId String
+  studentId   String
+  status      String        @default("PENDING")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  recruiter   RecruiterUser @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([recruiterId, studentId])
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  RECRUITER
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ProgressStatus {
+  LOCKED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum NodeCategory {
+  DSA
+  DBMS
+  OS
+  CN
+  OOP
+  QUANT
+  LOGICAL
+  VERBAL
+  WEB
+  DATA
+  CLOUD
+  DEVOPS
+}
+
+enum AdminRole {
+  PLACEMENT_OFFICER
+  PLACEMENT_HEAD
+}
+
+enum RecruiterStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
